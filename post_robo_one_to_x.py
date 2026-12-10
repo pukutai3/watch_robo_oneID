@@ -11,10 +11,10 @@ from watch_robo_one import (
     fetch_latest_robot_id,
     scan_for_new_pages,
 )
+from x_oauth import make_sender
 
 
 STATE_FILE = Path("x_state.json")
-X_POST_URL = "https://api.x.com/2/tweets"
 
 
 def format_post(page: RobotPage) -> str:
@@ -28,40 +28,6 @@ def format_post(page: RobotPage) -> str:
         f"チーム名：{label(page.team_name)}\n"
         f"{BASE_URL.format(robot_id=page.robot_id)}"
     )
-
-
-def make_sender():
-    import requests
-    from requests_oauthlib import OAuth1
-
-    names = ("X_API_KEY", "X_API_KEY_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET")
-    credentials = [os.environ.get(name, "").strip() for name in names]
-    if not all(credentials):
-        raise RuntimeError("X posting requires all four X credentials")
-    auth = OAuth1(*credentials)
-
-    def send(text: str, timeout: int) -> str:
-        try:
-            response = requests.post(
-                X_POST_URL,
-                json={"text": text},
-                auth=auth,
-                timeout=timeout,
-                allow_redirects=False,
-            )
-        except requests.RequestException:
-            raise RuntimeError("X request failed; delivery was not confirmed") from None
-        if response.status_code != 201:
-            raise RuntimeError(f"X returned HTTP {response.status_code}")
-        try:
-            post_id = response.json()["data"]["id"]
-        except (ValueError, KeyError, TypeError):
-            raise RuntimeError("X response contained no usable post ID") from None
-        if not isinstance(post_id, str) or not post_id.isascii() or not post_id.isdecimal():
-            raise RuntimeError("X response contained no usable post ID")
-        return post_id
-
-    return send
 
 
 def checkpoint(state: dict, branch: str) -> None:
@@ -100,7 +66,7 @@ def run(*, publish: bool, since_id: int | None = None) -> None:
     latest_id = fetch_latest_robot_id(timeout)
     if state is None and since_id is None:
         if publish:
-            make_sender()  # Validate configuration before fixing the starting ID.
+            make_sender(timeout)  # Verify the X account before fixing the starting ID.
             checkpoint({"last_seen_id": latest_id}, branch)
         print(f"X starting ID: {latest_id}. No posts sent.")
         return
@@ -117,7 +83,7 @@ def run(*, publish: bool, since_id: int | None = None) -> None:
         print(f"No new X posts after Robot ID {start_id}.")
         return
 
-    send = make_sender()
+    send = make_sender(timeout)
     for page in pages:
         text = format_post(page)
         state["pending_id"] = page.robot_id

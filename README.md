@@ -116,11 +116,12 @@ Discord以外のWebhookには次のJSONを送信します。
 
 ## Xへの自動投稿
 
-GitHub ActionsでROBO-ONEの新規ロボットガレージを検出し、ロボット名・チーム名・公式URLをXに投稿できます。投稿機能の初期設定は無効です。
+GitHub ActionsでROBO-ONEの新規ロボットガレージを検出し、ロボット名・チーム名・公式URLを `@roboone_garage` から投稿します。ワークフローの `X_POST_ENABLED` は有効です。認証設定が揃うまでXへの接続はスキップされます。
 
-- 投稿するアカウントのX開発者アプリで、書き込み権限付きのOAuth 1.0aユーザー認証を用意します。
-- リポジトリのActions Secretsに `X_API_KEY`、`X_API_KEY_SECRET`、`X_ACCESS_TOKEN`、`X_ACCESS_TOKEN_SECRET` を設定し、運用を始めるときに `.github/workflows/watch.yml` の `X_POST_ENABLED` を `"true"` に変更します。
-- 有効化後の初回実行は、その時点の最大Robot IDを `x_state.json` に保存して終了します。次回以降、この開始位置より大きい新規IDを投稿します。
+- X開発者アプリはOAuth 2.0のサーバー向けアプリ（Web App / Automated App / Bot）として設定します。登録済みのコールバックを使用する認可コード＋PKCEフローで `@roboone_garage` を認可し、`tweet.read`、`tweet.write`、`users.read`、`offline.access` を付与します。コードをトークンに交換した際の初回リフレッシュトークンを使います。
+- GitHubの `x-posting` Environment Secretsに `X_CLIENT_ID`、`X_CLIENT_SECRET`、`X_REFRESH_TOKEN`、`X_SECRET_STORE_TOKEN` を設定します。最後の項目には、このリポジトリだけを対象に `Environments: Read and write` を付与したfine-grained GitHubトークンが必要です。リポジトリ全体のActions Secretsには同じ名前を登録しないでください。
+- 認証設定後の初回実行は、認証先が `@roboone_garage` であることを確認し、その時点の最大Robot IDを `x_state.json` に保存して終了します。次回以降、この開始位置より大きい新規IDを投稿します。
+- 初回と投稿候補がある実行では、リフレッシュトークンを1回使用します。新しいリフレッシュトークンを暗号化して同じEnvironment Secretに保存できた時点で、取得したアクセストークンを使用します。更新結果が不明な場合や新しいトークンを失った場合は、元のアカウントで再認可し、初回リフレッシュトークンを入れ直す必要があります。
 - 投稿前に対象IDを `pending_id` としてGitHubに保存し、投稿成功後にXの投稿IDと処理済みRobot IDを保存します。通信切断や保存失敗で `pending_id` が残った場合は、別の投稿も含め自動送信を停止します。Xの投稿履歴で対象IDを照合し、投稿済みなら `last_seen_id` と `last_post_id` を更新して `pending_id` を外します。投稿がなかったと確認できた場合だけ、`last_seen_id` を進めずに `pending_id` を外します。
 
 投稿せずに文面を確認するには、プレビューで検出を始めるRobot IDを指定します。プレビューではROBO-ONE公式サイトの読み取りだけを行い、Xへの接続や状態ファイルへの保存は行いません。
@@ -136,3 +137,4 @@ python -m unittest -v
 ```
 
 テストは外部通信を行わず、最新IDの抽出、欠番を含む走査、通知設定、通知後の状態保存を確認します。
+OAuth 2.0の模擬テストも実行する場合は、先に `python -m pip install requests==2.32.5 PyNaCl==1.6.2` で依存パッケージを導入します。
