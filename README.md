@@ -114,6 +114,21 @@ Discord以外のWebhookには次のJSONを送信します。
 | `No robot IDs found` | ROBO-ONE検索ページの構造が変わった可能性があります。パーサーの更新が必要です。 |
 | 同じ通知が届く | 通知後に状態のcommit・pushが失敗していないか、Actionsログを確認します。 |
 
+## Xへの自動投稿
+
+GitHub ActionsでROBO-ONEの新規ロボットガレージを検出し、ロボット名・チーム名・公式URLをXに投稿できます。投稿機能の初期設定は無効です。
+
+- 投稿するアカウントのX開発者アプリで、書き込み権限付きのOAuth 1.0aユーザー認証を用意します。
+- リポジトリのActions Secretsに `X_API_KEY`、`X_API_KEY_SECRET`、`X_ACCESS_TOKEN`、`X_ACCESS_TOKEN_SECRET` を設定し、運用を始めるときに `.github/workflows/watch.yml` の `X_POST_ENABLED` を `"true"` に変更します。
+- 有効化後の初回実行は、その時点の最大Robot IDを `x_state.json` に保存して終了します。次回以降、この開始位置より大きい新規IDを投稿します。
+- 投稿前に対象IDを `pending_id` としてGitHubに保存し、投稿成功後にXの投稿IDと処理済みRobot IDを保存します。通信切断や保存失敗で `pending_id` が残った場合は、別の投稿も含め自動送信を停止します。Xの投稿履歴で対象IDを照合し、投稿済みなら `last_seen_id` と `last_post_id` を更新して `pending_id` を外します。投稿がなかったと確認できた場合だけ、`last_seen_id` を進めずに `pending_id` を外します。
+
+投稿せずに文面を確認するには、プレビューで検出を始めるRobot IDを指定します。プレビューではROBO-ONE公式サイトの読み取りだけを行い、Xへの接続や状態ファイルへの保存は行いません。
+
+```bash
+python post_robo_one_to_x.py --since-id 2020
+```
+
 ## テスト
 
 ```bash
