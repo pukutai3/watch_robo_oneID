@@ -57,6 +57,8 @@ Discord以外へJSONを送る場合は、代わりに `NOTIFY_WEBHOOK_URL` を�
 3. **Run workflow** を実行します。
 4. `Run watcher` が成功することを確認します。
 
+手動実行ではデフォルトブランチ（通常は `main`）を選んでください。待機後や再実行時も、そのブランチの最新の `state.json` から監視を再開します。
+
 GitHub Actionsでは `REQUIRE_NOTIFICATION=true` のため、通知先が未設定ならエラーになります。以降は定期実行され、`state.json` に変更がある場合だけ自動でcommit・pushします。
 
 ## ローカルで確認する
